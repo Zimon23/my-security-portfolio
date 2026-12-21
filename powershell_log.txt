@@ -1,0 +1,435 @@
+﻿Windows PowerShell 5.1
+Copyright (C) Microsoft Corporation. All rights reserved.
+                                                                                                                     PS C:\WINDOWS\system32> # 8.8.8.8까지의 경로(Hop) 추적                                                               >> Test-NetConnection -ComputerName 8.8.8.8 -TraceRoute | Select-Object -ExpandProperty TraceRoute                   >>                                                                                                                   10.10.36.254                                                                                                         172.16.10.9                                                                                                          61.108.2.1
+61.108.60.25
+61.42.201.97
+100.97.1.9
+0.0.0.0
+100.65.51.21
+100.67.33.10
+100.67.35.14
+72.14.243.50
+216.239.49.147
+74.125.253.93
+8.8.8.8
+PS C:\WINDOWS\system32> $Target = "8.8.8.8"
+>> Write-Host "[$Target] 경로 및 홉(Hop)별 ASN 추적 중..." -ForegroundColor Cyan
+>>
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     # 홉 번호와 응답 시간, IP 주소 추출
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]
+>>         $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"
+>>         $IP  = $matches[5]
+>>
+>>         # 사설 IP 또는 타임아웃 처리
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') {
+>>             $ASN = "Private"
+>>             $Org = "로컬 게이트웨이 (사설망)"
+>>         }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+>>             $IP  = "*"
+>>             $ASN = "-"
+>>             $Org = "응답 없음 (ICMP 차단 등)"
+>>         }
+>>         else {
+>>             # 공인 IP인 경우 ip-api.com을 통해 ASN 및 기관명 조회
+>>             try {
+>>                 $Info = Invoke-RestMethod -Uri "http://ip-api.com`?fields=as,org,countryCode" -TimeoutSec 2
+>>                 $ASN = if ($Info.as) { ($Info.as -split ' ')[0] } else { "Unknown" }
+>>                 $Org = "[$($Info.countryCode)] $($Info.org)"
+>>             } catch {
+>>                 $ASN = "LookupFail"
+>>                 $Org = "-"
+>>             }
+>>         }
+>>
+>>         # 한 줄씩 표 형태로 즉시 출력
+>>         [PSCustomObject]@{
+>>             Hop = $Hop
+>>             IP  = $IP
+>>             ASN = $ASN
+>>             ISP_Organization = $Org
+>>             Latency_ms = $RTT
+>>         }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+[8.8.8.8] 경로 및 홉(Hop)별 ASN 추적 중...
+
+Hop IP             ASN     ISP_Organization         Latency_ms
+--- --             ---     ----------------         ----------
+  1 10.10.36.254   Private 로컬 게이트웨이 (사설망) <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private 로컬 게이트웨이 (사설망) <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     Unknown []                       <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   Unknown []                       <1 ms / 1 ms / <1 ms
+  5 61.42.201.97   Unknown []                       2 ms / 1 ms / 1 ms
+  6 100.97.1.9     Unknown []                       2 ms / 2 ms / 2 ms
+  8 100.65.51.21   Unknown []                       12 ms / 22 ms / 2 ms
+  9 100.67.33.10   Unknown []                       43 ms / 43 ms / 43 ms
+ 10 100.67.35.14   Unknown []                       40 ms / 40 ms / 40 ms
+ 11 72.14.243.50   Unknown []                       41 ms / 41 ms / 41 ms
+ 12 216.239.49.147 Unknown []                       41 ms / 41 ms / 41 ms
+ 13 74.125.253.93  Unknown []                       40 ms / 40 ms / 40 ms
+ 14 8.8.8.8        Unknown []                       40 ms / 40 ms / 40 ms
+
+
+PS C:\WINDOWS\system32> ^V
+ : '' 용어가 cmdlet, 함수, 스크립트 파일 또는 실행할 수 있는 프로그램 이름으로 인식되지 않습니다. 이름이 정확한지
+확인하고 경로가 포함된 경우 경로가 올바른지 검증한 다음 다시 시도하십시오.
+위치 줄:1 문자:1
++
++ ~
+    + CategoryInfo          : ObjectNotFound: (:String) [], CommandNotFoundException
+    + FullyQualifiedErrorId : CommandNotFoundException
+
+PS C:\WINDOWS\system32> $Target = "8.8.8.8"
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]
+>>         $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"
+>>         $IP  = $matches[5]
+>>
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') {
+>>             $ASN = "Private"; $Org = "로컬 사설망"
+>>         }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') {
+>>             $ASN = "CGNAT"; $Org = "통신사 내부 백본 (RFC 6598)"
+>>         }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+>>             $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단"
+>>         }
+>>         else {
+>>             try {
+>>                 $Info = Invoke-RestMethod -Uri "http://ip-api.com`?fields=as,org,countryCode" -TimeoutSec 2
+>>                 $ASN = if ($Info.as) { ($Info.as -split ' ')[0] } else { "Unknown" }
+>>                 $Org = "[$($Info.countryCode)] $($Info.org)"
+>>             } catch {
+>>                 $ASN = "LookupFail"; $Org = "-"
+>>             }
+>>         }
+>>
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+Hop IP             ASN     ISP_Organization            Latency_ms
+--- --             ---     ----------------            ----------
+  1 10.10.36.254   Private 로컬 사설망                 <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private 로컬 사설망                 <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     Unknown []                          <1 ms / <1 ms / 1 ms
+  4 61.108.60.25   Unknown []                          1 ms / 1 ms / 1 ms
+  5 61.42.201.97   Unknown []                          2 ms / 3 ms / 2 ms
+  6 100.97.1.9     CGNAT   통신사 내부 백본 (RFC 6598) * / 2 ms / 2 ms
+  7 1.208.112.1    Unknown []                          2 ms / 2 ms / 2 ms
+  8 100.65.51.21   CGNAT   통신사 내부 백본 (RFC 6598) 37 ms / 19 ms / 2 ms
+  9 100.67.33.10   CGNAT   통신사 내부 백본 (RFC 6598) 43 ms / 43 ms / 43 ms
+ 10 100.67.35.14   CGNAT   통신사 내부 백본 (RFC 6598) 40 ms / 40 ms / 40 ms
+ 11 72.14.243.50   Unknown []                          41 ms / * / 41 ms
+ 12 216.239.49.147 Unknown []                          41 ms / 40 ms / 40 ms
+ 13 74.125.253.93  Unknown []                          40 ms / 41 ms / 41 ms
+ 14 8.8.8.8        Unknown []                          40 ms / 40 ms / 40 ms
+
+
+PS C:\WINDOWS\system32>
+PS C:\WINDOWS\system32> $Target = "github.com"
+>> Write-Host "[$Target] 태평양 횡단 경로 및 홉(Hop)별 ASN 추적 중..." -ForegroundColor Cyan
+>>
+>> tracert -d -h 25 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]
+>>         $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"
+>>         $IP  = $matches[5]
+>>
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') {
+>>             $ASN = "Private"; $Org = "로컬 사설망"
+>>         }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') {
+>>             $ASN = "CGNAT"; $Org = "통신사 내부 백본 (RFC 6598)"
+>>         }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') {
+>>             $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단"
+>>         }
+>>         else {
+>>             try {
+>>                 $ApiUrl = "http://ip-api.com" + $IP + "?fields=as,org,countryCode"
+>>                 $Info = Invoke-RestMethod -Uri $ApiUrl -TimeoutSec 2
+>>                 $ASN = if ($Info.as) { ($Info.as -split ' ')[0] } else { "Unknown" }
+>>                 $Org = "[$($Info.countryCode)] $($Info.org)"
+>>             } catch {
+>>                 $ASN = "LookupFail"; $Org = "-"
+>>             }
+>>         }
+>>
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+[github.com] 태평양 횡단 경로 및 홉(Hop)별 ASN 추적 중...
+
+Hop IP             ASN        ISP_Organization            Latency_ms
+--- --             ---        ----------------            ----------
+  1 10.10.36.254   Private    로컬 사설망                 <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private    로컬 사설망                 <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     LookupFail -                           <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   LookupFail -                           1 ms / 1 ms / 1 ms
+  5 210.120.244.89 LookupFail -                           1 ms / <1 ms / <1 ms
+  6 100.97.2.9     CGNAT      통신사 내부 백본 (RFC 6598) * / 2 ms / 2 ms
+  8 211.119.173.58 LookupFail -                           3 ms / * / *
+  9 51.10.53.164   LookupFail -                           * / 8 ms / 4 ms
+ 15 20.200.245.247 LookupFail -                           3 ms / 3 ms / 3 ms
+
+
+PS C:\WINDOWS\system32> $Target = "mit.edu"
+>> tracert -d -h 25 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 차단" }
+>>         else {
+>>             try {
+>>                 $Info = Invoke-RestMethod -Uri ("http://ip-api.com" + $IP + "?fields=as,org,countryCode") -TimeoutSec 2
+>>                 $ASN = if ($Info.as) { ($Info.as -split ' ')[0] } else { "Unknown" }
+>>                 $Org = "[$($Info.countryCode)] $($Info.org)"
+>>             } catch { $ASN = "LookupFail"; $Org = "-" }
+>>         }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+Hop IP             ASN        ISP_Organization Latency_ms
+--- --             ---        ---------------- ----------
+  1 10.10.36.254   Private    로컬 사설망      49 ms / 56 ms / 74 ms
+  2 172.16.10.9    Private    로컬 사설망      91 ms / 89 ms / 92 ms
+  3 61.108.2.1     LookupFail -                100 ms / 104 ms / 98 ms
+  4 61.108.60.25   LookupFail -                103 ms / 100 ms / 100 ms
+  5 210.120.244.93 LookupFail -                105 ms / 110 ms / 100 ms
+  6 100.97.9.13    CGNAT      통신사 내부 백본 114 ms / 116 ms / 121 ms
+  8 100.65.52.85   CGNAT      통신사 내부 백본 209 ms / 215 ms / 218 ms
+  9 100.67.55.130  CGNAT      통신사 내부 백본 279 ms / 275 ms / 276 ms
+ 10 100.67.57.138  CGNAT      통신사 내부 백본 272 ms / 272 ms / 273 ms
+ 11 1.208.114.54   LookupFail -                270 ms / 271 ms / 273 ms
+ 13 23.201.30.23   LookupFail -                271 ms / 268 ms / 256 ms
+ 14 23.201.30.16   LookupFail -                273 ms / 283 ms / 274 ms
+ 15 23.201.30.27   LookupFail -                276 ms / 269 ms / 261 ms
+ 16 23.217.136.1   LookupFail -                265 ms / 257 ms / 264 ms
+ 17 104.71.149.245 LookupFail -                265 ms / 267 ms / 265 ms
+
+
+PS C:\WINDOWS\system32> $Target = "github.com"
+>> tracert -d -h 25 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 차단" }
+>>         else {
+>>             try {
+>>                 $Url = "http://ip-api.com" + $IP + "?fields=as,org,countryCode"
+>>                 $Info = Invoke-RestMethod -Uri $Url -TimeoutSec 3
+>>                 $ASN = if ($Info.as) { ($Info.as -split ' ')[0] } else { "Unknown" }
+>>                 $Org = "[$($Info.countryCode)] $($Info.org)"
+>>             } catch { $ASN = "LookupFail"; $Org = "-" }
+>>         }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+Hop IP             ASN        ISP_Organization Latency_ms
+--- --             ---        ---------------- ----------
+  1 10.10.36.254   Private    로컬 사설망      <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private    로컬 사설망      <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     LookupFail -                <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   LookupFail -                1 ms / <1 ms / 1 ms
+  5 210.120.244.89 LookupFail -                1 ms / <1 ms / 1 ms
+  6 100.97.2.9     CGNAT      통신사 내부 백본 2 ms / 2 ms / 2 ms
+  7 1.208.112.138  LookupFail -                3 ms / 2 ms / 2 ms
+  9 51.10.53.164   LookupFail -                6 ms / 5 ms / 5 ms
+ 15 20.200.245.247 LookupFail -                3 ms / 3 ms / 3 ms
+
+
+PS C:\WINDOWS\system32> function Get-AsnViaWhois ($IpAddress) {
+>>     try {
+>>         $Client = New-Object System.Net.Sockets.TcpClient("https://cymru.com", 43)
+>>         $Stream = $Client.GetStream()
+>>         $Writer = New-Object System.IO.StreamWriter($Stream)
+>>         $Reader = New-Object System.IO.StreamReader($Stream)
+>>         $Writer.WriteLine(" -v $IpAddress")
+>>         $Writer.Flush()
+>>         $Response = $Reader.ReadToEnd()
+>>         $Client.Close()
+>>
+>>         $Lines = $Response -split "`n" | Where-Object { $_ -match '\|' -and $_ -notmatch '^AS\s+\|' }
+>>         if ($Lines) {
+>>             $Parts = $Lines[0] -split '\|'
+>>             $AsnNum = $Parts[0].Trim()
+>>             $CC     = $Parts[3].Trim()
+>>             $AsName = $Parts[6].Trim()
+>>             return @{ ASN = "AS$AsnNum"; Org = "[$CC] $AsName" }
+>>         }
+>>     } catch {}
+>>     return @{ ASN = "Unknown"; Org = "조회 실패 (TCP 43 차단 여부 확인)" }
+>> }
+>>
+>> $Target = "github.com"
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본 (RFC 6598)" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단" }
+>>         else {
+>>             $Res = Get-AsnViaWhois $IP
+>>             $ASN = $Res.ASN; $Org = $Res.Org
+>>         }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+Hop IP             ASN     ISP_Organization                  Latency_ms
+--- --             ---     ----------------                  ----------
+  1 10.10.36.254   Private 로컬 사설망                       <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private 로컬 사설망                       <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     Unknown 조회 실패 (TCP 43 차단 여부 확인) <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   Unknown 조회 실패 (TCP 43 차단 여부 확인) 3 ms / 1 ms / 1 ms
+  5 210.120.244.89 Unknown 조회 실패 (TCP 43 차단 여부 확인) 4 ms / 4 ms / 5 ms
+  6 100.97.2.9     CGNAT   통신사 내부 백본 (RFC 6598)       2 ms / 2 ms / 2 ms
+  8 211.119.173.58 Unknown 조회 실패 (TCP 43 차단 여부 확인) 3 ms / 3 ms / *
+  9 51.10.53.164   Unknown 조회 실패 (TCP 43 차단 여부 확인) * / 5 ms / 5 ms
+ 15 20.200.245.247 Unknown 조회 실패 (TCP 43 차단 여부 확인) 3 ms / 3 ms / 3 ms
+
+
+PS C:\WINDOWS\system32>
+PS C:\WINDOWS\system32> function Get-AsnViaWhois ($IpAddress) {
+>>     try {
+>>         $Client = New-Object System.Net.Sockets.TcpClient("https://cymru.com", 43)
+>>         $Stream = $Client.GetStream()
+>>         $Writer = New-Object System.IO.StreamWriter($Stream)
+>>         $Reader = New-Object System.IO.StreamReader($Stream)
+>>         $Writer.WriteLine(" -v $IpAddress")
+>>         $Writer.Flush()
+>>         $Response = $Reader.ReadToEnd()
+>>         $Client.Close()
+>>
+>>         $Lines = $Response -split "`n" | Where-Object { $_ -match '\|' -and $_ -notmatch '^AS\s+\|' }
+>>         if ($Lines) {
+>>             $Parts = $Lines[0] -split '\|'
+>>             $AsnNum = $Parts[0].Trim()
+>>             $CC     = $Parts[3].Trim()
+>>             $AsName = $Parts[6].Trim()
+>>             return @{ ASN = "AS$AsnNum"; Org = "[$CC] $AsName" }
+>>         }
+>>     } catch {}
+>>     return @{ ASN = "Unknown"; Org = "조회 실패 (TCP 43 차단 여부 확인)" }
+>> }
+>>
+>> $Target = "github.com"
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본 (RFC 6598)" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단" }
+>>         else {
+>>             $Res = Get-AsnViaWhois $IP
+>>             $ASN = $Res.ASN; $Org = $Res.Org
+>>         }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+PS C:\WINDOWS\system32> function Get-AsnViaWhois ($IpAddress) {
+>>     try {
+>>         $Client = New-Object System.Net.Sockets.TcpClient("https://cymru.com", 43)
+>>         $Stream = $Client.GetStream()
+>>         $Writer = New-Object System.IO.StreamWriter($Stream)
+>>         $Reader = New-Object System.IO.StreamReader($Stream)
+>>         $Writer.WriteLine(" -v $IpAddress")
+>>         $Writer.Flush()
+>>         $Response = $Reader.ReadToEnd()
+>>         $Client.Close()
+>>
+>>         $Lines = $Response -split "`n" | Where-Object { $_ -match '\|' -and $_ -notmatch '^AS\s+\|' }
+>>         if ($Lines) {
+>>             $Parts = $Lines[0] -split '\|'
+>>             $AsnNum = $Parts[0].Trim()
+>>             $CC     = $Parts[3].Trim()
+>>             $AsName = $Parts[6].Trim()
+>>             return @{ ASN = "AS$AsnNum"; Org = "[$CC] $AsName" }
+>>         }
+>>     } catch {}
+>>     return @{ ASN = "Unknown"; Org = "조회 실패 (TCP 43 차단 여부 확인)" }
+>> }
+>>
+>> $Target = "github.com"
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본 (RFC 6598)" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단" }
+>>         else {
+>>             $Res = Get-AsnViaWhois $IP
+>>             $ASN = $Res.ASN; $Org = $Res.Org
+>>         }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize
+>>
+
+Hop IP             ASN     ISP_Organization                  Latency_ms
+--- --             ---     ----------------                  ----------
+  1 10.10.36.254   Private 로컬 사설망                       1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private 로컬 사설망                       1 ms / 1 ms / 1 ms
+  3 61.108.2.1     Unknown 조회 실패 (TCP 43 차단 여부 확인) <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   Unknown 조회 실패 (TCP 43 차단 여부 확인) 1 ms / <1 ms / <1 ms
+  5 210.120.244.89 Unknown 조회 실패 (TCP 43 차단 여부 확인) 1 ms / 1 ms / 1 ms
+  6 100.97.2.9     CGNAT   통신사 내부 백본 (RFC 6598)       2 ms / 2 ms / 2 ms
+  7 1.208.112.138  Unknown 조회 실패 (TCP 43 차단 여부 확인) 3 ms / 4 ms / 3 ms
+  8 211.119.173.58 Unknown 조회 실패 (TCP 43 차단 여부 확인) * / 21 ms / 8 ms
+  9 51.10.53.164   Unknown 조회 실패 (TCP 43 차단 여부 확인) * / 5 ms / 5 ms
+ 15 20.200.245.247 Unknown 조회 실패 (TCP 43 차단 여부 확인) 3 ms / 3 ms / 3 ms
+
+
+PS C:\WINDOWS\system32>
+PS C:\WINDOWS\system32> $Rect = New-Object System.Management.Automation.Host.Rectangle(0, 0, ($Host.UI.RawUI.BufferSize.Width - 1), $Host.UI.RawUI.CursorPosition.Y)
+>> $Host.UI.RawUI.GetBufferContents($Rect) | ForEach-Object { ($_.Character -join '').TrimEnd() } | Out-File -FilePath "$HOME\Desktop\powershell_session_log.txt" -Encoding UTF8
+>>
+PS C:\WINDOWS\system32> Get-Clipboard | Out-File -FilePath "$HOME\Desktop\powershell_log.txt" -Encoding UTF8; notepad "$HOME\Desktop\powershell_log.txt"
+>>
+>>
+PS C:\WINDOWS\system32> $Target = "github.com"
+>> tracert -d -h 20 -w 1000 $Target | ForEach-Object {
+>>     if ($_ -match '^\s*(\d+)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+(<?\d+\s*ms|\*)\s+([0-9\.]+|Request timed out\.)') {
+>>         $Hop = [int]$matches[1]; $RTT = "$($matches[2]) / $($matches[3]) / $($matches[4])"; $IP = $matches[5]
+>>         if ($IP -match '^(10\.|192\.168\.|172\.(1[6-9]|2[0-9]|3[01])\.)') { $ASN = "Private"; $Org = "로컬 사설망" }
+>>         elseif ($IP -match '^100\.(6[4-9]|[7-9][0-9]|1[0-1][0-9]|12[0-7])\.') { $ASN = "CGNAT"; $Org = "통신사 내 부 백본" }
+>>         elseif ($IP -notmatch '^\d+\.\d+\.\d+\.\d+$') { $IP = "*"; $ASN = "-"; $Org = "ICMP 응답 차단" }
+>>         else { $ASN = "Public"; $Org = "공인 IP" }
+>>         [PSCustomObject]@{ Hop = $Hop; IP = $IP; ASN = $ASN; ISP_Organization = $Org; Latency_ms = $RTT }
+>>     }
+>> } | Format-Table -AutoSize | Out-String | Tee-Object -FilePath "$HOME\Desktop\tracert_result.txt"
+>>
+>>
+
+Hop IP             ASN     ISP_Organization Latency_ms
+--- --             ---     ---------------- ----------
+  1 10.10.36.254   Private 로컬 사설망           <1 ms / <1 ms / <1 ms
+  2 172.16.10.9    Private 로컬 사설망           <1 ms / <1 ms / <1 ms
+  3 61.108.2.1     Public  공인 IP            <1 ms / <1 ms / <1 ms
+  4 61.108.60.25   Public  공인 IP            1 ms / <1 ms / <1 ms
+  5 210.120.244.89 Public  공인 IP            3 ms / 1 ms / <1 ms
+  6 100.97.2.9     CGNAT   통신사 내부 백본        2 ms / 2 ms / 2 ms
+  7 1.208.112.138  Public  공인 IP            * / 2 ms / 2 ms
+  8 211.119.173.58 Public  공인 IP            * / * / 3 ms
+ 15 20.200.245.247 Public  공인 IP            3 ms / 3 ms / 3 ms
+
+
+
+PS C:\WINDOWS\system32>
